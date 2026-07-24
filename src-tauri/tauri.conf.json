@@ -26,6 +26,7 @@
 			},
 			{
 				"label": "main",
+				"url": "splash.html",
 				"title": "Calendar",
 				"width": 1200,
 				"height": 800,

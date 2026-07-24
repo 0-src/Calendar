@@ -38,7 +38,10 @@ fn packaged_paths(
 fn navigate_when_ready(app: tauri::AppHandle, url: &'static str, wait_for_server: bool) {
     thread::spawn(move || {
         if wait_for_server {
-            for _ in 0..100 {
+            // Windows Defender can make the first launch of the bundled Node
+            // runtime noticeably slower. Keep the local bootstrap page loaded
+            // until the server is accepting connections.
+            for _ in 0..800 {
                 if TcpStream::connect(PRODUCTION_SERVER_ADDRESS).is_ok() {
                     break;
                 }
