@@ -1,0 +1,53 @@
+# Dependencies
+/node_modules/
+node_modules/
+
+# All dot-prefixed directories (.github .vscode, .data)
+.*/
+
+# Documentation: only the root README is public
+*.md
+!/README.md
+
+# Output
+.output
+.vercel
+.netlify
+.wrangler
+/.svelte-kit
+/build
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*
+!.env.example
+!.env.test
+
+# Vite
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+# SQLite
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+
+# Financial imports and exports
+*.csv
+*.ofx
+*.qfx
+*.qbo
+
+# Release staging (contains a platform Node runtime)
+/.release
+/src-tauri/binaries
+
+# Tauri
+/src-tauri/target
+/src-tauri/gen

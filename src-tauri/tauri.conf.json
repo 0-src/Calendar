@@ -1,0 +1,95 @@
+{
+	"$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+	"productName": "Calendar",
+	"mainBinaryName": "calendar",
+	"version": "0.1.0",
+	"identifier": "io.github.zerosrc.calendar",
+	"build": {
+		"frontendDist": "../build/client",
+		"devUrl": "http://localhost:5183",
+		"beforeDevCommand": "npm run dev",
+		"beforeBuildCommand": "npm run build:bundle"
+	},
+	"app": {
+		"windows": [
+			{
+				"label": "splashscreen",
+				"url": "splash.html",
+				"title": "Calendar",
+				"width": 400,
+				"height": 270,
+				"resizable": false,
+				"decorations": false,
+				"alwaysOnTop": true,
+				"center": true,
+				"skipTaskbar": true
+			},
+			{
+				"label": "main",
+				"title": "Calendar",
+				"width": 1200,
+				"height": 800,
+				"minWidth": 800,
+				"minHeight": 600,
+				"resizable": true,
+				"decorations": false,
+				"fullscreen": false,
+				"visible": false
+			}
+		],
+		"security": {
+			"csp": null
+		}
+	},
+	"bundle": {
+		"active": true,
+		"targets": "all",
+		"publisher": "0-src",
+		"homepage": "https://github.com/0-src/Calendar",
+		"copyright": "Copyright © 2026 0-src",
+		"useLocalToolsDir": true,
+		"externalBin": ["binaries/calendar-node"],
+		"resources": {
+			"../build": "server",
+			"../drizzle": "server/drizzle",
+			"../.release/node_modules": "server/node_modules",
+			"../.release/NODE_LICENSE": "licenses/NODE_LICENSE"
+		},
+		"icon": [
+			"icons/32x32.png",
+			"icons/128x128.png",
+			"icons/128x128@2x.png",
+			"icons/icon.icns",
+			"icons/icon.ico"
+		],
+		"shortDescription": "A local-first personal finance calendar.",
+		"longDescription": "Manage transactions, recurring charges, categories, budgets, and spending trends on a calendar.",
+		"category": "Finance",
+		"windows": {
+			"allowDowngrades": false,
+			"webviewInstallMode": {
+				"type": "downloadBootstrapper",
+				"silent": true
+			},
+			"nsis": {
+				"installMode": "currentUser",
+				"displayLanguageSelector": false,
+				"compression": "lzma",
+				"startMenuFolder": "Calendar",
+				"installerIcon": "icons/icon.ico"
+			}
+		},
+		"linux": {
+			"appimage": {
+				"bundleMediaFramework": false
+			},
+			"deb": {
+				"section": "utils",
+				"priority": "optional"
+			}
+		},
+		"android": {
+			"debugApplicationIdSuffix": ".debug"
+		}
+	}
+}
