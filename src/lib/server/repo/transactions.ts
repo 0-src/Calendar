@@ -1,4 +1,5 @@
 import { and, desc, eq, gte, inArray, like, lte, sql, isNull } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
 import { db } from '../db';
 import { accounts, categories, categoryGroups, recurringSeries, transactions } from '../db/schema';
 import { getCategoryById } from './categories';
@@ -9,6 +10,9 @@ import {
 	type TransactionSimilarityMatch
 } from '$lib/shared/transactionSimilarity';
 import { detachedRecurringSeriesId } from '$lib/shared/transactionEditing';
+
+const recurringCategories = alias(categories, 'recurring_categories');
+const recurringCategoryGroups = alias(categoryGroups, 'recurring_category_groups');
 
 export interface TransactionWithCategory {
 	id: number;
@@ -22,6 +26,8 @@ export interface TransactionWithCategory {
 	accountId: number | null;
 	recurringSeriesId: number | null;
 	recurringSeriesName?: string | null;
+	recurringDisplayIcon?: string | null;
+	recurringDisplayColor?: string | null;
 	category: {
 		id: number;
 		name: string;
@@ -48,6 +54,8 @@ export async function getTransactionsInRange(
 			accountId: transactions.accountId,
 			recurringSeriesId: transactions.recurringSeriesId,
 			recurringSeriesName: recurringSeries.name,
+			recurringDisplayIcon: recurringSeries.displayIcon,
+			recurringDisplayColor: recurringSeries.displayColor,
 			categoryId: categories.id,
 			categoryName: categories.name,
 			categoryIcon: categories.icon,
@@ -55,12 +63,22 @@ export async function getTransactionsInRange(
 			groupId: categoryGroups.id,
 			groupName: categoryGroups.name,
 			groupIcon: categoryGroups.icon,
-			groupColor: categoryGroups.color
+			groupColor: categoryGroups.color,
+			recurringCategoryId: recurringCategories.id,
+			recurringCategoryName: recurringCategories.name,
+			recurringCategoryIcon: recurringCategories.icon,
+			recurringCategoryColor: recurringCategories.color,
+			recurringGroupId: recurringCategoryGroups.id,
+			recurringGroupName: recurringCategoryGroups.name,
+			recurringGroupIcon: recurringCategoryGroups.icon,
+			recurringGroupColor: recurringCategoryGroups.color
 		})
 		.from(transactions)
 		.leftJoin(categories, eq(transactions.categoryId, categories.id))
 		.leftJoin(categoryGroups, eq(categories.groupId, categoryGroups.id))
 		.leftJoin(recurringSeries, eq(transactions.recurringSeriesId, recurringSeries.id))
+		.leftJoin(recurringCategories, eq(recurringSeries.categoryId, recurringCategories.id))
+		.leftJoin(recurringCategoryGroups, eq(recurringCategories.groupId, recurringCategoryGroups.id))
 		.where(and(gte(transactions.date, startDate), lte(transactions.date, endDate)))
 		.orderBy(transactions.date);
 
@@ -76,20 +94,22 @@ export async function getTransactionsInRange(
 		accountId: r.accountId,
 		recurringSeriesId: r.recurringSeriesId,
 		recurringSeriesName: r.recurringSeriesName,
+		recurringDisplayIcon: r.recurringDisplayIcon,
+		recurringDisplayColor: r.recurringDisplayColor,
 		category:
-			r.categoryId != null
+			(r.categoryId ?? r.recurringCategoryId) != null
 				? {
-						id: r.categoryId,
-						name: r.categoryName!,
-						icon: r.categoryIcon!,
-						color: r.categoryColor!,
+						id: (r.categoryId ?? r.recurringCategoryId)!,
+						name: (r.categoryName ?? r.recurringCategoryName)!,
+						icon: (r.categoryIcon ?? r.recurringCategoryIcon)!,
+						color: (r.categoryColor ?? r.recurringCategoryColor)!,
 						group:
-							r.groupId != null
+							(r.groupId ?? r.recurringGroupId) != null
 								? {
-										id: r.groupId,
-										name: r.groupName!,
-										icon: r.groupIcon!,
-										color: r.groupColor!
+										id: (r.groupId ?? r.recurringGroupId)!,
+										name: (r.groupName ?? r.recurringGroupName)!,
+										icon: (r.groupIcon ?? r.recurringGroupIcon)!,
+										color: (r.groupColor ?? r.recurringGroupColor)!
 									}
 								: null
 					}
@@ -176,9 +196,14 @@ function buildFilterConditions(filters: TransactionListFilters) {
 		);
 	}
 	if (filters.categoryId === 'uncategorized') {
-		conditions.push(isNull(transactions.categoryId));
+		conditions.push(and(isNull(transactions.categoryId), isNull(recurringSeries.categoryId)));
 	} else if (typeof filters.categoryId === 'number') {
-		conditions.push(eq(transactions.categoryId, filters.categoryId));
+		conditions.push(
+			eq(
+				sql<number>`coalesce(${transactions.categoryId}, ${recurringSeries.categoryId})`,
+				filters.categoryId
+			)
+		);
 	}
 	if (filters.accountId != null) {
 		conditions.push(eq(transactions.accountId, filters.accountId));
@@ -210,6 +235,9 @@ export async function getTransactionsList(
 				accountId: transactions.accountId,
 				accountName: accounts.name,
 				recurringSeriesId: transactions.recurringSeriesId,
+				recurringSeriesName: recurringSeries.name,
+				recurringDisplayIcon: recurringSeries.displayIcon,
+				recurringDisplayColor: recurringSeries.displayColor,
 				importBatchId: transactions.importBatchId,
 				dedupeFingerprint: transactions.dedupeFingerprint,
 				categoryId: categories.id,
@@ -219,12 +247,26 @@ export async function getTransactionsList(
 				groupId: categoryGroups.id,
 				groupName: categoryGroups.name,
 				groupIcon: categoryGroups.icon,
-				groupColor: categoryGroups.color
+				groupColor: categoryGroups.color,
+				recurringCategoryId: recurringCategories.id,
+				recurringCategoryName: recurringCategories.name,
+				recurringCategoryIcon: recurringCategories.icon,
+				recurringCategoryColor: recurringCategories.color,
+				recurringGroupId: recurringCategoryGroups.id,
+				recurringGroupName: recurringCategoryGroups.name,
+				recurringGroupIcon: recurringCategoryGroups.icon,
+				recurringGroupColor: recurringCategoryGroups.color
 			})
 			.from(transactions)
 			.leftJoin(categories, eq(transactions.categoryId, categories.id))
 			.leftJoin(categoryGroups, eq(categories.groupId, categoryGroups.id))
 			.leftJoin(accounts, eq(transactions.accountId, accounts.id))
+			.leftJoin(recurringSeries, eq(transactions.recurringSeriesId, recurringSeries.id))
+			.leftJoin(recurringCategories, eq(recurringSeries.categoryId, recurringCategories.id))
+			.leftJoin(
+				recurringCategoryGroups,
+				eq(recurringCategories.groupId, recurringCategoryGroups.id)
+			)
 			.where(whereClause)
 			.orderBy(desc(transactions.date), desc(transactions.id))
 			.limit(limit)
@@ -232,6 +274,7 @@ export async function getTransactionsList(
 		db
 			.select({ count: sql<number>`count(*)` })
 			.from(transactions)
+			.leftJoin(recurringSeries, eq(transactions.recurringSeriesId, recurringSeries.id))
 			.where(whereClause)
 	]);
 
@@ -248,22 +291,25 @@ export async function getTransactionsList(
 			accountId: r.accountId,
 			accountName: r.accountName,
 			recurringSeriesId: r.recurringSeriesId,
+			recurringSeriesName: r.recurringSeriesName,
+			recurringDisplayIcon: r.recurringDisplayIcon,
+			recurringDisplayColor: r.recurringDisplayColor,
 			importBatchId: r.importBatchId,
 			dedupeFingerprint: r.dedupeFingerprint,
 			category:
-				r.categoryId != null
+				(r.categoryId ?? r.recurringCategoryId) != null
 					? {
-							id: r.categoryId,
-							name: r.categoryName!,
-							icon: r.categoryIcon!,
-							color: r.categoryColor!,
+							id: (r.categoryId ?? r.recurringCategoryId)!,
+							name: (r.categoryName ?? r.recurringCategoryName)!,
+							icon: (r.categoryIcon ?? r.recurringCategoryIcon)!,
+							color: (r.categoryColor ?? r.recurringCategoryColor)!,
 							group:
-								r.groupId != null
+								(r.groupId ?? r.recurringGroupId) != null
 									? {
-											id: r.groupId,
-											name: r.groupName!,
-											icon: r.groupIcon!,
-											color: r.groupColor!
+											id: (r.groupId ?? r.recurringGroupId)!,
+											name: (r.groupName ?? r.recurringGroupName)!,
+											icon: (r.groupIcon ?? r.recurringGroupIcon)!,
+											color: (r.groupColor ?? r.recurringGroupColor)!
 										}
 									: null
 						}

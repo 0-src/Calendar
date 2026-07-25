@@ -464,7 +464,9 @@
 		<div class="flex flex-col gap-2">
 			{#each data.transactions as t, index (t.id)}
 				{@const display = t.category}
-				{@const color = t.category?.color ?? DEFAULT_CATEGORY_COLOR}
+				{@const displayName = t.recurringSeriesName ?? t.description}
+				{@const color = t.recurringDisplayColor ?? t.category?.color ?? DEFAULT_CATEGORY_COLOR}
+				{@const icon = t.recurringDisplayIcon ?? display?.icon}
 				{#if index === 0 || data.transactions[index - 1].date !== t.date}
 					<div class={index === 0 ? 'pt-1' : 'pt-4'}>
 						<div class="flex items-center gap-3">
@@ -483,7 +485,7 @@
 					<SelectionControl
 						checked={selectedIds.has(t.id)}
 						onchange={() => toggleOne(t.id)}
-						label="Select {t.description}"
+						label="Select {displayName}"
 					/>
 
 					<button
@@ -491,9 +493,11 @@
 						class="min-w-0 text-left"
 						onclick={() => dialog.openEdit(t as TransactionWithCategory)}
 					>
-						<span class="block truncate text-sm font-semibold text-zinc-900">{t.description}</span>
+						<span class="block truncate text-sm font-semibold text-zinc-900">{displayName}</span>
 						<span class="mt-0.5 block truncate text-xs text-zinc-500">
-							{t.date}{t.accountName ? ` · ${t.accountName}` : ''}
+							{displayName !== t.description ? `${t.description} · ` : ''}{t.date}{t.accountName
+								? ` · ${t.accountName}`
+								: ''}
 						</span>
 					</button>
 
@@ -519,13 +523,13 @@
 							class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
 							style="background-color: {color}1A; color: {color};"
 						>
-							<CategoryIcon name={display?.icon} size={14} />
+							<CategoryIcon name={icon} size={14} />
 						</span>
 						<div class="min-w-0 flex-1">
 							<CustomSelect
 								name="categoryId"
 								value={t.category?.id ? String(t.category.id) : ''}
-								label="Category for {t.description}"
+								label="Category for {displayName}"
 								options={[
 									{ value: '', label: 'Uncategorized' },
 									...data.categories.map((category) => ({

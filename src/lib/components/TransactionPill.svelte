@@ -13,12 +13,18 @@
 			amount: number;
 			recurringSeriesId: number | null;
 			recurringSeriesName?: string | null;
+			recurringDisplayIcon?: string | null;
+			recurringDisplayColor?: string | null;
 			category: { name: string; icon: string; color: string } | null;
 		};
 		onclick?: () => void;
 	} = $props();
 
-	const color = $derived(transaction.category?.color ?? DEFAULT_CATEGORY_COLOR);
+	const color = $derived(
+		transaction.recurringDisplayColor ??
+			transaction.category?.color ??
+			(transaction.recurringSeriesId != null ? '#8b5cf6' : DEFAULT_CATEGORY_COLOR)
+	);
 </script>
 
 <button
@@ -40,7 +46,11 @@
 		<span
 			class="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded bg-violet-200/70 dark:bg-violet-800"
 		>
-			<Repeat size={9} strokeWidth={2.5} />
+			{#if transaction.recurringDisplayIcon}
+				<CategoryIcon name={transaction.recurringDisplayIcon} size={9} />
+			{:else}
+				<Repeat size={9} strokeWidth={2.5} />
+			{/if}
 		</span>
 	{:else}
 		<CategoryIcon name={transaction.category?.icon} size={11} class="shrink-0" />

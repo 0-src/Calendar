@@ -225,10 +225,10 @@ body {
 }
 
 .calendar-event-recurring {
-	border-color: var(--color-violet-300);
-	background: linear-gradient(90deg, var(--color-violet-100), var(--color-violet-50));
-	color: var(--color-violet-950);
-	box-shadow: inset 3px 0 var(--color-violet-500);
+	border-color: color-mix(in srgb, var(--event-color) 45%, var(--color-zinc-200));
+	background: color-mix(in srgb, var(--event-color) 16%, white);
+	color: color-mix(in srgb, var(--event-color) 78%, var(--color-zinc-950));
+	box-shadow: inset 3px 0 var(--event-color);
 }
 
 .calendar-event-group {
@@ -259,10 +259,10 @@ body {
 }
 
 .dark .calendar-event-recurring {
-	border-color: var(--color-violet-500);
-	background: linear-gradient(90deg, var(--color-violet-950), var(--color-violet-900));
-	color: var(--color-violet-100);
-	box-shadow: inset 3px 0 var(--color-violet-400);
+	border-color: color-mix(in srgb, var(--event-color) 65%, var(--color-zinc-700));
+	background: color-mix(in srgb, var(--event-color) 28%, var(--color-zinc-900));
+	color: color-mix(in srgb, var(--event-color) 48%, white);
+	box-shadow: inset 3px 0 var(--event-color);
 }
 
 .dark .calendar-event-group {
