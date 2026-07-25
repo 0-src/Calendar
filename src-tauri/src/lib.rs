@@ -1,4 +1,6 @@
 use std::net::TcpStream;
+#[cfg(target_os = "windows")]
+use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -58,8 +60,12 @@ fn navigate_when_ready(app: tauri::AppHandle, url: &'static str, wait_for_server
 fn start_production_server(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let (node, server_root) = packaged_paths(app)?;
     let database_path = app.path().app_data_dir()?.join("calendar.db");
-    let child = Command::new(node)
-        .arg(server_root.join("index.js"))
+    let mut command = Command::new(node);
+    command
+        // The working directory is already the packaged server root. Keeping the
+        // entry point relative avoids Node reducing an absolute Windows path to
+        // its drive prefix (for example, `C:`).
+        .arg("index.js")
         .current_dir(&server_root)
         .env("HOST", "127.0.0.1")
         .env("PORT", "43127")
@@ -68,8 +74,12 @@ fn start_production_server(app: &tauri::AppHandle) -> Result<(), Box<dyn std::er
         .env("MIGRATIONS_DIR", server_root.join("drizzle"))
         .stdin(Stdio::null())
         .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .spawn()?;
+        .stderr(Stdio::inherit());
+
+    #[cfg(target_os = "windows")]
+    command.creation_flags(0x08000000); // CREATE_NO_WINDOW
+
+    let child = command.spawn()?;
 
     *SERVER_CHILD
         .get_or_init(|| Mutex::new(None))
