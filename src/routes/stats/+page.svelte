@@ -70,7 +70,7 @@
 	const savingsRate = $derived(
 		data.totalIncome > 0 ? Math.round((netTotal / data.totalIncome) * 100) : null
 	);
-	const expenseTotal = $derived(Math.abs(data.totalExpense));
+	const expenseMagnitude = $derived(Math.abs(data.totalExpense));
 	const previousPeriod = $derived(data.periods.at(-2));
 	const currentPeriod = $derived(data.periods.at(-1));
 	const periodExpenseChange = $derived.by(() => {
@@ -125,7 +125,7 @@
 	const expenseCategories = $derived(groupedCategories.filter((item) => item.expense < 0));
 	const topCategory = $derived(expenseCategories[0] ?? null);
 	const uncategorizedExpense = $derived(
-		Math.abs(data.breakdown.find((item) => item.category == null)?.expense ?? 0)
+		data.breakdown.find((item) => item.category == null)?.expense ?? 0
 	);
 	const visibleTransactions = $derived.by(() => {
 		const query = transactionSearch.trim().toLowerCase();
@@ -172,7 +172,7 @@
 				},
 				{
 					label: 'Spent',
-					data: data.periods.map((period) => Math.abs(period.expense)),
+					data: data.periods.map((period) => period.expense),
 					backgroundColor: 'rgba(244, 99, 68, .72)',
 					hoverBackgroundColor: '#f46344',
 					borderRadius: 5,
@@ -285,7 +285,7 @@
 				<ArrowDownRight size={16} class="text-orange-500" />
 			</div>
 			<p class="mt-2 text-xl font-semibold tabular-nums">
-				{formatCurrency(expenseTotal, data.currency)}
+				{formatCurrency(data.totalExpense, data.currency)}
 			</p>
 		</div>
 		<div class="rounded-2xl border border-zinc-200 bg-white p-4">
@@ -357,7 +357,7 @@
 							>
 						</span>
 						<span class="text-xs font-semibold tabular-nums"
-							>{formatCurrency(Math.abs(highestSpendPeriod.expense), data.currency)}</span
+							>{formatCurrency(highestSpendPeriod.expense, data.currency)}</span
 						>
 					</button>
 				{/if}
@@ -386,8 +386,8 @@
 							>
 						</span>
 						<span class="text-xs font-semibold"
-							>{expenseTotal
-								? `${Math.round((Math.abs(topCategory.expense) / expenseTotal) * 100)}%`
+							>{expenseMagnitude
+								? `${Math.round((Math.abs(topCategory.expense) / expenseMagnitude) * 100)}%`
 								: '—'}</span
 						>
 					</button>
@@ -425,7 +425,7 @@
 			</div>
 			<div class="flex max-h-[29rem] flex-col gap-1 overflow-y-auto overscroll-contain pr-1">
 				{#each expenseCategories as item (item.category?.id ?? 'none')}
-					{@const amount = Math.abs(item.expense)}
+					{@const magnitude = Math.abs(item.expense)}
 					{@const color = item.category?.color ?? DEFAULT_CATEGORY_COLOR}
 					<button
 						type="button"
@@ -435,8 +435,8 @@
 					>
 						<span
 							class="absolute inset-y-0 left-0 opacity-10"
-							style="width: {expenseTotal
-								? (amount / expenseTotal) * 100
+							style="width: {expenseMagnitude
+								? (magnitude / expenseMagnitude) * 100
 								: 0}%; background: {color}"
 						></span>
 						<span class="relative flex items-center gap-3">
@@ -451,11 +451,12 @@
 									>{item.category?.name ?? 'Uncategorized'}</span
 								>
 								<span class="block text-[11px] text-zinc-400"
-									>{expenseTotal ? Math.round((amount / expenseTotal) * 100) : 0}% of spending</span
+									>{expenseMagnitude ? Math.round((magnitude / expenseMagnitude) * 100) : 0}% of
+									spending</span
 								>
 							</span>
 							<span class="text-sm font-semibold tabular-nums"
-								>{formatCurrency(amount, data.currency)}</span
+								>{formatCurrency(item.expense, data.currency)}</span
 							>
 							<ChevronRight size={14} class="text-zinc-300 group-hover:text-zinc-500" />
 						</span>
@@ -486,7 +487,7 @@
 							{visibleTransactions.length} transactions ·
 							<span class="text-emerald-600">{formatCurrency(visibleIncome, data.currency)} in</span
 							>
-							· {formatCurrency(Math.abs(visibleExpense), data.currency)} out
+							· {formatCurrency(visibleExpense, data.currency)} out
 						</p>
 					</div>
 					<label class="relative block">

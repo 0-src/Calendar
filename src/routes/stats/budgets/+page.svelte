@@ -38,6 +38,10 @@
 		return elapsed > 0 ? budget.spent / (elapsed / 100) : budget.spent;
 	}
 
+	function signedExpense(amount: number) {
+		return amount === 0 ? 0 : -Math.abs(amount);
+	}
+
 	function identity(budget: Budget) {
 		return {
 			name: budget.name ?? budget.groupName ?? budget.categoryName ?? 'Budget',
@@ -91,7 +95,7 @@
 		<div class="rounded-2xl border border-zinc-200 bg-white p-4">
 			<p class="text-xs font-semibold text-zinc-500">Spent this period</p>
 			<p class="mt-2 text-xl font-semibold tabular-nums">
-				{formatCurrency(totalSpent, data.currency)}
+				{formatCurrency(signedExpense(totalSpent), data.currency)}
 			</p>
 			<p class="mt-1 text-[11px] text-zinc-400">
 				{formatCurrency(Math.max(totalLimit - totalSpent, 0), data.currency)} remaining
@@ -145,7 +149,7 @@
 										{/if}
 									</span>
 									<span class="block text-[11px] text-zinc-400">
-										{formatCurrency(budget.spent, data.currency)} of
+										{formatCurrency(signedExpense(budget.spent), data.currency)} of
 										{formatCurrency(budget.amount, data.currency)}
 									</span>
 								</span>
@@ -215,7 +219,7 @@
 							<div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-950">
 								<p class="text-[10px] font-semibold text-zinc-400 uppercase">Projected</p>
 								<p class="mt-1 text-sm font-semibold tabular-nums {risky ? 'text-orange-600' : ''}">
-									{formatCurrency(projected, data.currency)}
+									{formatCurrency(signedExpense(projected), data.currency)}
 								</p>
 							</div>
 						</div>
@@ -247,7 +251,7 @@
 									</span>
 								</span>
 								<span class="text-sm font-semibold tabular-nums">
-									{formatCurrency(Math.abs(transaction.amount), data.currency)}
+									{formatCurrency(transaction.amount, data.currency)}
 								</span>
 							</div>
 						{:else}
