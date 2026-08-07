@@ -8,6 +8,8 @@
 	import Save from '@lucide/svelte/icons/save';
 	import Sun from '@lucide/svelte/icons/sun';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import DatabaseBackup from '@lucide/svelte/icons/database-backup';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import { CALENDAR_SURFACES, THEME_PALETTES } from '$lib/shared/themes';
 	import CustomSelect from '$lib/components/CustomSelect.svelte';
 	import CustomSwitch from '$lib/components/CustomSwitch.svelte';
@@ -524,3 +526,43 @@
 		</aside>
 	</form>
 </div>
+
+<section class="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-5">
+	<div class="flex flex-wrap items-start justify-between gap-3">
+		<div class="flex items-center gap-2">
+			<DatabaseBackup size={16} class="text-zinc-400" />
+			<div>
+				<h2 class="text-sm font-semibold text-zinc-900">Updates and data safety</h2>
+				<p class="text-xs text-zinc-500">Calendar version {data.upgrade.currentVersion}</p>
+			</div>
+		</div>
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- external project release page -->
+		<a
+			href={data.upgrade.releasesUrl}
+			target="_blank"
+			rel="noreferrer"
+			class="flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
+		>
+			Find updates <ExternalLink size={12} />
+		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+	</div>
+	<p class="text-xs leading-relaxed text-zinc-500">
+		Installing a newer Calendar version keeps the database in the app-data folder. On the first
+		launch of a new version, Calendar backs up the existing database before applying migrations.
+	</p>
+	{#if data.upgrade.lastBackupPath}
+		<div class="rounded-lg bg-zinc-50 px-3 py-2 text-[11px] text-zinc-500 dark:bg-zinc-950">
+			<p class="font-medium text-zinc-600 dark:text-zinc-300">
+				Last upgrade backup
+				{#if data.upgrade.lastUpgradeFromVersion}
+					· from {data.upgrade.lastUpgradeFromVersion}
+				{/if}
+				{#if data.upgrade.lastBackupAt}
+					· {new Date(data.upgrade.lastBackupAt).toLocaleString()}
+				{/if}
+			</p>
+			<p class="mt-0.5 break-all">{data.upgrade.lastBackupPath}</p>
+		</div>
+	{/if}
+</section>

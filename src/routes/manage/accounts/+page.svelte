@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import Banknote from '@lucide/svelte/icons/banknote';
 	import CreditCard from '@lucide/svelte/icons/credit-card';
 	import Landmark from '@lucide/svelte/icons/landmark';
@@ -47,12 +48,11 @@
 		</p>
 	{:else}
 		<div class="grid gap-3 sm:grid-cols-2">
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- query string is appended to a resolved route -->
 			{#each data.accounts as a (a.id)}
 				{@const AccountIcon = typeIcons[a.type]}
-				<button
-					type="button"
-					class="group flex items-center gap-4 rounded-xl border border-zinc-200 bg-white p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm"
-					onclick={() => dialog.openEdit(a)}
+				<article
+					class="group flex items-center gap-4 rounded-xl border border-zinc-200 bg-white p-4 transition-all hover:-translate-y-0.5 hover:shadow-sm"
 				>
 					<span
 						class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
@@ -60,7 +60,7 @@
 					>
 						<AccountIcon size={20} />
 					</span>
-					<div class="min-w-0">
+					<button type="button" class="min-w-0 flex-1 text-left" onclick={() => dialog.openEdit(a)}>
 						<p class="truncate text-sm font-semibold text-zinc-900">{a.name}</p>
 						<p class="truncate text-xs text-zinc-500">
 							{a.institution ?? typeLabels[a.type]}
@@ -68,9 +68,16 @@
 						<p class="mt-1 text-[11px] font-medium tracking-wide text-zinc-400 uppercase">
 							{typeLabels[a.type]}
 						</p>
-					</div>
-				</button>
+					</button>
+					<a
+						href={resolve('/manage/transactions') + `?account=${a.id}`}
+						class="shrink-0 rounded-md border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-500 hover:bg-zinc-50 hover:text-zinc-700"
+					>
+						Transactions
+					</a>
+				</article>
 			{/each}
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</div>
 	{/if}
 </div>

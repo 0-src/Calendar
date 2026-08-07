@@ -5,6 +5,11 @@ A local-first personal finance calendar built with SvelteKit, SQLite, and Tauri.
 Calendar organizes transactions by date and includes CSV/OFX imports, categories, recurring
 charges, budgets, and spending statistics. Data stays in a local SQLite database.
 
+Packaged upgrades keep that database in Tauri's app-data directory. Before an existing database
+is opened by a different Calendar version, the app creates a SQLite backup in an adjacent
+`backups` directory and then runs the bundled Drizzle migrations. The current version, release
+link, and latest upgrade-backup path are shown under Manage → Settings.
+
 ## Development
 
 Requires Node.js 22, Rust, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)

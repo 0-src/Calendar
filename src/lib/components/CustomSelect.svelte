@@ -31,7 +31,7 @@
 		class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 marker:hidden hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
 		aria-label={label}
 	>
-		<span class="min-w-0 truncate">{selected.label}</span>
+		<span class="min-w-0 truncate">{selected?.label ?? 'No options available'}</span>
 		<ChevronDown size={14} class="shrink-0 text-zinc-400 transition group-open:rotate-180" />
 	</summary>
 	<div

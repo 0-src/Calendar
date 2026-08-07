@@ -1,6 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import {
 	bulkDeleteTransactions,
+	bulkUpdateAccount,
 	bulkUpdateCategory,
 	createTransaction,
 	deleteTransaction,
@@ -8,6 +9,7 @@ import {
 	getCategoryRecommendations,
 	getTransactionsList,
 	restoreTransactions,
+	setAccountsById,
 	setCategoriesById,
 	updateTransaction,
 	type RestorableTransaction,
@@ -217,6 +219,21 @@ export const actions: Actions = {
 				: null;
 		return { success: true, suggestion };
 	},
+	bulkReassignAccount: async ({ request }) => {
+		const form = await request.formData();
+		const ids = parseIds(String(form.get('ids') ?? ''));
+		const accountIdRaw = String(form.get('accountId') ?? '');
+		if (ids.length === 0) return fail(400, { error: 'No transactions selected' });
+		const accountId = accountIdRaw ? Number(accountIdRaw) : null;
+		if (accountId != null) {
+			const accounts = await getAccounts();
+			if (!Number.isInteger(accountId) || !accounts.some((account) => account.id === accountId)) {
+				return fail(400, { error: 'Choose a valid account' });
+			}
+		}
+		await bulkUpdateAccount(ids, accountId);
+		return { success: true };
+	},
 	bulkRestore: async ({ request }) => {
 		const form = await request.formData();
 		let rows: RestorableTransaction[];
@@ -237,6 +254,17 @@ export const actions: Actions = {
 			return fail(400, { error: 'Nothing to restore' });
 		}
 		await setCategoriesById(pairs);
+		return { success: true };
+	},
+	restoreAccounts: async ({ request }) => {
+		const form = await request.formData();
+		let pairs: { id: number; accountId: number | null }[];
+		try {
+			pairs = JSON.parse(String(form.get('pairsJson') ?? ''));
+		} catch {
+			return fail(400, { error: 'Nothing to restore' });
+		}
+		await setAccountsById(pairs);
 		return { success: true };
 	}
 };

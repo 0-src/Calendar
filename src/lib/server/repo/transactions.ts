@@ -327,6 +327,14 @@ export async function bulkUpdateCategory(ids: number[], categoryId: number | nul
 		.where(inArray(transactions.id, ids));
 }
 
+export async function bulkUpdateAccount(ids: number[], accountId: number | null): Promise<void> {
+	if (ids.length === 0) return;
+	await db
+		.update(transactions)
+		.set({ accountId, updatedAt: sql`(datetime('now'))` })
+		.where(inArray(transactions.id, ids));
+}
+
 export async function bulkDeleteTransactions(ids: number[]): Promise<void> {
 	if (ids.length === 0) return;
 	await db.delete(transactions).where(inArray(transactions.id, ids));
@@ -376,6 +384,18 @@ export async function setCategoriesById(
 		await db
 			.update(transactions)
 			.set({ categoryId, updatedAt: sql`(datetime('now'))` })
+			.where(eq(transactions.id, id));
+	}
+}
+
+/** Applies per-id account values — powers bulk account reassignment Undo. */
+export async function setAccountsById(
+	pairs: { id: number; accountId: number | null }[]
+): Promise<void> {
+	for (const { id, accountId } of pairs) {
+		await db
+			.update(transactions)
+			.set({ accountId, updatedAt: sql`(datetime('now'))` })
 			.where(eq(transactions.id, id));
 	}
 }

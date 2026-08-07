@@ -1,6 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
 import { db } from '../db';
-import { accounts } from '../db/schema';
+import { accounts, settings } from '../db/schema';
 
 export interface AccountOption {
 	id: number;
@@ -40,5 +40,6 @@ export async function updateAccount(id: number, input: AccountInput): Promise<vo
 }
 
 export async function deleteAccount(id: number): Promise<void> {
+	await db.delete(settings).where(eq(settings.key, `import_profile:${id}`));
 	await db.delete(accounts).where(eq(accounts.id, id));
 }

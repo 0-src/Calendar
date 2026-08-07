@@ -26,6 +26,7 @@
 	const selectedIds = new SvelteSet<number>();
 	const dismissedRecommendationKeys = new SvelteSet<string>();
 	let bulkCategoryId = $state('');
+	let bulkAccountId = $state('__choose__');
 	type CategorySuggestion = {
 		categoryId: number;
 		categoryName: string;
@@ -241,6 +242,43 @@
 			}
 		});
 	}
+
+	async function bulkReassignAccount() {
+		if (selectedIds.size === 0 || bulkAccountId === '__choose__') return;
+		const count = selectedIds.size;
+		const targetAccountName = bulkAccountId
+			? (data.accounts.find((account) => String(account.id) === bulkAccountId)?.name ??
+				'the account')
+			: 'No account';
+		const priorPairs = data.transactions
+			.filter((transaction) => selectedIds.has(transaction.id))
+			.map((transaction) => ({ id: transaction.id, accountId: transaction.accountId }));
+
+		const form = new FormData();
+		form.set('ids', [...selectedIds].join(','));
+		form.set('accountId', bulkAccountId);
+		if (
+			!(await postAction('?/bulkReassignAccount', form, 'Could not move the selected transactions'))
+		) {
+			return;
+		}
+		selectedIds.clear();
+		bulkAccountId = '__choose__';
+		await invalidateAll();
+
+		showToast(`Moved ${count} transaction${count === 1 ? '' : 's'} to ${targetAccountName}`, {
+			actionLabel: 'Undo',
+			onAction: async () => {
+				const restore = new FormData();
+				restore.set('pairsJson', JSON.stringify(priorPairs));
+				if (!(await postAction('?/restoreAccounts', restore, 'Could not restore the accounts'))) {
+					return;
+				}
+				await invalidateAll();
+				showToast('Accounts restored');
+			}
+		});
+	}
 </script>
 
 <div class="flex flex-col gap-4">
@@ -411,7 +449,9 @@
 
 	<div class="min-h-[3.25rem]">
 		{#if selectedIds.size > 0}
-			<div class="flex items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2">
+			<div
+				class="flex flex-wrap items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2"
+			>
 				<span class="text-xs font-medium text-zinc-600">{selectedIds.size} selected</span>
 				<div class="min-w-44">
 					<CustomSelect
@@ -433,6 +473,29 @@
 					onclick={bulkRecategorize}
 				>
 					Set category
+				</button>
+				<div class="min-w-44">
+					<CustomSelect
+						name="bulkAccount"
+						bind:value={bulkAccountId}
+						label="Bulk account"
+						options={[
+							{ value: '__choose__', label: 'Choose account…' },
+							{ value: '', label: 'No account' },
+							...data.accounts.map((account) => ({
+								value: String(account.id),
+								label: account.name
+							}))
+						]}
+					/>
+				</div>
+				<button
+					type="button"
+					disabled={bulkAccountId === '__choose__'}
+					class="rounded-md border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-white disabled:opacity-40"
+					onclick={bulkReassignAccount}
+				>
+					Set account
 				</button>
 				<button
 					type="button"

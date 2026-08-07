@@ -6,6 +6,7 @@
 	import History from '@lucide/svelte/icons/history';
 	import { formatCurrency } from '$lib/shared/format';
 	import AccountDialog from '$lib/components/AccountDialog.svelte';
+	import ImportSettingsDialog from '$lib/components/ImportSettingsDialog.svelte';
 	import CustomSelect from '$lib/components/CustomSelect.svelte';
 	import CustomSwitch from '$lib/components/CustomSwitch.svelte';
 	import SelectionControl from '$lib/components/SelectionControl.svelte';
@@ -18,6 +19,7 @@
 	let errorMessage = $state<string | null>(null);
 	let submitting = $state(false);
 	let accountDialog: ReturnType<typeof AccountDialog>;
+	let importSettingsDialog: ReturnType<typeof ImportSettingsDialog>;
 
 	let selectedAccountId = $state(
 		untrack(() => (data.accounts[0] ? String(data.accounts[0].id) : ''))
@@ -30,6 +32,13 @@
 			selectedAccountId = String(data.accounts[0].id);
 		}
 	});
+	const selectedAccount = $derived(
+		data.accounts.find((account) => String(account.id) === selectedAccountId) ?? null
+	);
+	const selectedImportProfile = $derived(
+		data.importProfiles.find((item) => String(item.accountId) === selectedAccountId)?.profile ??
+			null
+	);
 
 	interface SavedMapping {
 		dateColumn: number;
@@ -40,6 +49,8 @@
 		flipSign?: boolean;
 		debitColumn?: number;
 		creditColumn?: number;
+		debitSign?: 'negative' | 'positive';
+		creditSign?: 'negative' | 'positive';
 	}
 
 	interface MappingData {
@@ -60,6 +71,8 @@
 	let debitColumn = $state('');
 	let creditColumn = $state('');
 	let flipSign = $state(false);
+	let debitSign = $state<'negative' | 'positive'>('negative');
+	let creditSign = $state<'negative' | 'positive'>('positive');
 
 	interface PreviewData {
 		sessionId: string;
@@ -143,6 +156,8 @@
 								debitColumn = saved.debitColumn != null ? String(saved.debitColumn) : '';
 								creditColumn = saved.creditColumn != null ? String(saved.creditColumn) : '';
 								flipSign = saved.flipSign ?? false;
+								debitSign = saved.debitSign ?? 'negative';
+								creditSign = saved.creditSign ?? 'positive';
 							} else {
 								dateFormat = mappingData.guessedFormat;
 								dateColumn = '0';
@@ -150,6 +165,8 @@
 								amountColumn = mappingData.headers.length > 2 ? '2' : '0';
 								amountMode = 'single';
 								flipSign = false;
+								debitSign = 'negative';
+								creditSign = 'positive';
 							}
 							step = 'mapping';
 						} else if (payload.step === 'preview') {
@@ -162,7 +179,7 @@
 			}}
 			class="flex flex-col gap-3 rounded-lg border border-zinc-200 bg-white p-5"
 		>
-			<div class="flex items-end gap-2">
+			<div class="flex flex-wrap items-end gap-2">
 				<label class="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-zinc-600">
 					Import into
 					<CustomSelect
@@ -181,6 +198,26 @@
 					onclick={() => accountDialog.openCreate()}
 				>
 					New account
+				</button>
+				<button
+					type="button"
+					disabled={!selectedAccount}
+					class="rounded-md border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-40"
+					onclick={() => {
+						if (selectedAccount) importSettingsDialog.open(selectedAccount, selectedImportProfile);
+					}}
+				>
+					Import settings
+				</button>
+				<button
+					type="button"
+					disabled={!selectedAccount}
+					class="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-500 hover:bg-zinc-50 hover:text-zinc-700 disabled:opacity-40"
+					onclick={() => {
+						if (selectedAccount) accountDialog.openEdit(selectedAccount);
+					}}
+				>
+					Account details
 				</button>
 			</div>
 
@@ -318,37 +355,69 @@
 				</div>
 			{:else}
 				<div class="grid gap-3 sm:grid-cols-2">
-					<label class="flex flex-col gap-1 text-xs font-medium text-zinc-600">
-						Debit column
-						<CustomSelect
-							name="debitColumn"
-							bind:value={debitColumn}
-							label="Debit column"
-							options={[
-								{ value: '', label: '(none)' },
-								...mappingData.headers.map((header, index) => ({
-									value: String(index),
-									label: header
-								}))
-							]}
-						/>
-					</label>
-					<label class="flex flex-col gap-1 text-xs font-medium text-zinc-600">
-						Credit column
-						<CustomSelect
-							name="creditColumn"
-							bind:value={creditColumn}
-							label="Credit column"
-							options={[
-								{ value: '', label: '(none)' },
-								...mappingData.headers.map((header, index) => ({
-									value: String(index),
-									label: header
-								}))
-							]}
-						/>
-					</label>
+					<div class="flex flex-col gap-2 rounded-lg border border-zinc-100 p-3">
+						<label class="flex flex-col gap-1 text-xs font-medium text-zinc-600">
+							Debit column
+							<CustomSelect
+								name="debitColumn"
+								bind:value={debitColumn}
+								label="Debit column"
+								options={[
+									{ value: '', label: '(none)' },
+									...mappingData.headers.map((header, index) => ({
+										value: String(index),
+										label: header
+									}))
+								]}
+							/>
+						</label>
+						<label class="flex flex-col gap-1 text-xs font-medium text-zinc-600">
+							Import debit values as
+							<CustomSelect
+								name="debitSign"
+								bind:value={debitSign}
+								label="Debit value sign"
+								options={[
+									{ value: 'negative', label: 'Negative (expense)' },
+									{ value: 'positive', label: 'Positive (income)' }
+								]}
+							/>
+						</label>
+					</div>
+					<div class="flex flex-col gap-2 rounded-lg border border-zinc-100 p-3">
+						<label class="flex flex-col gap-1 text-xs font-medium text-zinc-600">
+							Credit column
+							<CustomSelect
+								name="creditColumn"
+								bind:value={creditColumn}
+								label="Credit column"
+								options={[
+									{ value: '', label: '(none)' },
+									...mappingData.headers.map((header, index) => ({
+										value: String(index),
+										label: header
+									}))
+								]}
+							/>
+						</label>
+						<label class="flex flex-col gap-1 text-xs font-medium text-zinc-600">
+							Import credit values as
+							<CustomSelect
+								name="creditSign"
+								bind:value={creditSign}
+								label="Credit value sign"
+								options={[
+									{ value: 'positive', label: 'Positive (income)' },
+									{ value: 'negative', label: 'Negative (expense)' }
+								]}
+							/>
+						</label>
+					</div>
 				</div>
+				<p class="-mt-2 text-[11px] text-zinc-400">
+					The original plus or minus sign is normalized per column, so files containing all positive
+					or all negative values import consistently.
+				</p>
 			{/if}
 
 			{#if mappingData.sampleRows.length > 0}
@@ -490,6 +559,16 @@
 				>
 					View calendar
 				</a>
+				{#if previewData}
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- query string is appended to a resolved route -->
+					<a
+						href={resolve('/manage/transactions') + `?account=${previewData.accountId}`}
+						class="rounded-md border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-50"
+					>
+						Review transactions
+					</a>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				{/if}
 				<button
 					type="button"
 					class="rounded-md border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-50"
@@ -503,3 +582,4 @@
 </div>
 
 <AccountDialog bind:this={accountDialog} />
+<ImportSettingsDialog bind:this={importSettingsDialog} />

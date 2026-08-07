@@ -32,7 +32,7 @@ export default defineConfig({
 	ssr: {
 		// Keep the packaged runtime small. better-sqlite3 remains external
 		// because it loads a platform-specific native binary at runtime.
-		noExternal: ['clsx', 'date-fns', 'ofx-js', 'papaparse']
+		noExternal: ['clsx', 'date-fns', 'ofx-js']
 	},
 	test: {
 		expect: { requireAssertions: true },

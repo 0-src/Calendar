@@ -1,6 +1,6 @@
 import { and, desc, eq, isNotNull } from 'drizzle-orm';
 import { db } from '../db';
-import { accounts, importBatches, transactions } from '../db/schema';
+import { accounts, importBatches, settings, transactions } from '../db/schema';
 import type { CsvColumnMapping, ParsedImportRow } from '../importParsing';
 
 export interface ImportBatchRow {
@@ -80,8 +80,41 @@ export async function deleteImportBatch(id: number): Promise<void> {
 	await db.delete(importBatches).where(eq(importBatches.id, id));
 }
 
-/** Most recently saved CSV column mapping for an account, if any. */
-export async function getSavedMapping(accountId: number): Promise<CsvColumnMapping | null> {
+export interface CsvImportProfile {
+	mapping: CsvColumnMapping;
+	headers: string[];
+}
+
+const profileKey = (accountId: number) => `import_profile:${accountId}`;
+
+function genericHeaders(mapping: CsvColumnMapping): string[] {
+	const highestColumn = Math.max(
+		mapping.dateColumn,
+		mapping.descriptionColumn,
+		mapping.amountColumn ?? -1,
+		mapping.debitColumn ?? -1,
+		mapping.creditColumn ?? -1,
+		5
+	);
+	return Array.from({ length: highestColumn + 1 }, (_, index) => `Column ${index + 1}`);
+}
+
+/** Editable CSV import profile for an account, falling back to its latest historical mapping. */
+export async function getImportProfile(accountId: number): Promise<CsvImportProfile | null> {
+	const saved = await db
+		.select({ value: settings.value })
+		.from(settings)
+		.where(eq(settings.key, profileKey(accountId)))
+		.limit(1);
+	if (saved[0]?.value) {
+		try {
+			const parsed = JSON.parse(saved[0].value) as CsvImportProfile;
+			if (parsed.mapping && Array.isArray(parsed.headers)) return parsed;
+		} catch {
+			// Fall through to the last import batch for older or malformed profiles.
+		}
+	}
+
 	const rows = await db
 		.select({ columnMappingJson: importBatches.columnMappingJson })
 		.from(importBatches)
@@ -90,8 +123,25 @@ export async function getSavedMapping(accountId: number): Promise<CsvColumnMappi
 		.limit(1);
 	if (rows.length === 0 || !rows[0].columnMappingJson) return null;
 	try {
-		return JSON.parse(rows[0].columnMappingJson) as CsvColumnMapping;
+		const mapping = JSON.parse(rows[0].columnMappingJson) as CsvColumnMapping;
+		return { mapping, headers: genericHeaders(mapping) };
 	} catch {
 		return null;
 	}
+}
+
+export async function getSavedMapping(accountId: number): Promise<CsvColumnMapping | null> {
+	return (await getImportProfile(accountId))?.mapping ?? null;
+}
+
+export async function saveImportProfile(
+	accountId: number,
+	mapping: CsvColumnMapping,
+	headers: string[]
+): Promise<void> {
+	const value = JSON.stringify({ mapping, headers } satisfies CsvImportProfile);
+	await db
+		.insert(settings)
+		.values({ key: profileKey(accountId), value })
+		.onConflictDoUpdate({ target: settings.key, set: { value } });
 }

@@ -1,4 +1,3 @@
-import Papa from 'papaparse';
 import { format, isValid, parse as parseDate } from 'date-fns';
 import { parseStrict } from 'ofx-js';
 import { fingerprintFromFields, fingerprintFromFitid } from './dedupe';
@@ -12,6 +11,75 @@ export interface ParsedImportRow {
 
 export const CSV_DATE_FORMATS = ['yyyy-MM-dd', 'MM/dd/yyyy', 'M/d/yyyy', 'dd/MM/yyyy'] as const;
 
+function detectDelimiter(rawContent: string): string {
+	const candidates = [',', ';', '\t', '|'];
+	const counts = new Map(candidates.map((candidate) => [candidate, 0]));
+	let quoted = false;
+	for (let index = 0; index < rawContent.length; index++) {
+		const character = rawContent[index];
+		if (character === '"') {
+			if (quoted && rawContent[index + 1] === '"') index++;
+			else quoted = !quoted;
+		} else if (!quoted && (character === '\n' || character === '\r')) {
+			break;
+		} else if (!quoted && counts.has(character)) {
+			counts.set(character, counts.get(character)! + 1);
+		}
+	}
+	return candidates.reduce((best, candidate) =>
+		counts.get(candidate)! > counts.get(best)! ? candidate : best
+	);
+}
+
+function parseCsv(rawContent: string): string[][] {
+	const rows: string[][] = [];
+	const delimiter = detectDelimiter(rawContent);
+	let row: string[] = [];
+	let cell = '';
+	let quoted = false;
+
+	const finishRow = () => {
+		row.push(cell);
+		if (row.some((value) => value.trim() !== '')) rows.push(row);
+		row = [];
+		cell = '';
+	};
+
+	for (let index = 0; index < rawContent.length; index++) {
+		const character = rawContent[index];
+		if (quoted) {
+			if (character === '"') {
+				if (rawContent[index + 1] === '"') {
+					cell += '"';
+					index++;
+				} else {
+					quoted = false;
+				}
+			} else {
+				cell += character;
+			}
+			continue;
+		}
+
+		if (character === '"' && cell === '') {
+			quoted = true;
+		} else if (character === delimiter) {
+			row.push(cell);
+			cell = '';
+		} else if (character === '\n') {
+			finishRow();
+		} else if (character === '\r') {
+			if (rawContent[index + 1] !== '\n') finishRow();
+		} else {
+			cell += character;
+		}
+	}
+
+	if (cell !== '' || row.length > 0) finishRow();
+	if (rows[0]?.[0]?.startsWith('\uFEFF')) rows[0][0] = rows[0][0].slice(1);
+	return rows;
+}
+
 export function guessDateFormat(sample: string): string {
 	for (const fmt of CSV_DATE_FORMATS) {
 		if (isValid(parseDate(sample, fmt, new Date()))) return fmt;
@@ -20,8 +88,7 @@ export function guessDateFormat(sample: string): string {
 }
 
 export function parseCsvPreview(rawContent: string): { headers: string[]; sampleRows: string[][] } {
-	const result = Papa.parse<string[]>(rawContent.trim(), { skipEmptyLines: true });
-	const rows = result.data;
+	const rows = parseCsv(rawContent.trim());
 	return {
 		headers: rows[0] ?? [],
 		sampleRows: rows.slice(1, 6)
@@ -37,6 +104,8 @@ export interface CsvColumnMapping {
 	flipSign?: boolean;
 	debitColumn?: number;
 	creditColumn?: number;
+	debitSign?: 'negative' | 'positive';
+	creditSign?: 'negative' | 'positive';
 }
 
 function parseAmountCell(raw: string | undefined): number | null {
@@ -47,13 +116,16 @@ function parseAmountCell(raw: string | undefined): number | null {
 	return Number.isFinite(n) ? n : null;
 }
 
+function withSign(amount: number, sign: 'negative' | 'positive'): number {
+	return sign === 'positive' ? Math.abs(amount) : -Math.abs(amount);
+}
+
 export function parseCsvRows(
 	rawContent: string,
 	mapping: CsvColumnMapping,
 	accountId: number
 ): ParsedImportRow[] {
-	const result = Papa.parse<string[]>(rawContent.trim(), { skipEmptyLines: true });
-	const dataRows = result.data.slice(1);
+	const dataRows = parseCsv(rawContent.trim()).slice(1);
 	const rows: ParsedImportRow[] = [];
 
 	for (const row of dataRows) {
@@ -74,7 +146,12 @@ export function parseCsvRows(
 			const debit = parseAmountCell(row[mapping.debitColumn ?? -1]);
 			const credit = parseAmountCell(row[mapping.creditColumn ?? -1]);
 			if (debit == null && credit == null) continue;
-			amount = (credit ?? 0) - Math.abs(debit ?? 0);
+			// Separate bank columns frequently disagree about whether values are
+			// stored as positive or negative. Normalize each selected column to the
+			// user's chosen meaning instead of trusting the file's source sign.
+			amount =
+				(debit == null ? 0 : withSign(debit, mapping.debitSign ?? 'negative')) +
+				(credit == null ? 0 : withSign(credit, mapping.creditSign ?? 'positive'));
 		}
 
 		rows.push({

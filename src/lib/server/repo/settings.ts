@@ -8,6 +8,7 @@ import {
 	type CustomTheme,
 	type ThemePalette
 } from '$lib/shared/themes';
+import { APP_VERSION, RELEASES_URL } from '$lib/server/appInfo';
 
 export type Theme = 'light' | 'dark' | 'system';
 
@@ -24,6 +25,14 @@ export interface AppSettings {
 	customAppBackground: string | null;
 	customCalendarBackground: string | null;
 	customThemes: CustomTheme[];
+}
+
+export interface UpgradeInfo {
+	currentVersion: string;
+	lastBackupPath: string | null;
+	lastBackupAt: string | null;
+	lastUpgradeFromVersion: string | null;
+	releasesUrl: string;
 }
 
 function parseTheme(value: string | undefined): Theme {
@@ -44,6 +53,18 @@ export async function getSettings(): Promise<AppSettings> {
 		customAppBackground: map.get('custom_app_background') || null,
 		customCalendarBackground: map.get('custom_calendar_background') || null,
 		customThemes: parseCustomThemes(map.get('custom_themes'))
+	};
+}
+
+export async function getUpgradeInfo(): Promise<UpgradeInfo> {
+	const rows = await db.select().from(settings);
+	const map = new Map(rows.map((row) => [row.key, row.value]));
+	return {
+		currentVersion: APP_VERSION,
+		lastBackupPath: map.get('last_upgrade_backup_path') ?? null,
+		lastBackupAt: map.get('last_upgrade_backup_at') ?? null,
+		lastUpgradeFromVersion: map.get('last_upgrade_from_version') ?? null,
+		releasesUrl: RELEASES_URL
 	};
 }
 

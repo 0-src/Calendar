@@ -2,6 +2,7 @@ import { fail } from '@sveltejs/kit';
 import {
 	deleteCustomTheme,
 	getSettings,
+	getUpgradeInfo,
 	saveCustomTheme,
 	updateSettings,
 	type CustomTheme,
@@ -16,8 +17,8 @@ import {
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {
-	const settings = await getSettings();
-	return { settings };
+	const [settings, upgrade] = await Promise.all([getSettings(), getUpgradeInfo()]);
+	return { settings, upgrade };
 };
 
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY'];
