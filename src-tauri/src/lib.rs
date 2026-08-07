@@ -121,6 +121,7 @@ fn close_splashscreen(app: tauri::AppHandle) {
 pub fn run() {
     let _ = STARTED_AT.set(Instant::now());
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![close_splashscreen])
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Finished

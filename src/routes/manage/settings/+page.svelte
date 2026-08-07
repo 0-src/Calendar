@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { isTauri } from '@tauri-apps/api/core';
+	import { openUrl } from '@tauri-apps/plugin-opener';
 	import Monitor from '@lucide/svelte/icons/monitor';
 	import Moon from '@lucide/svelte/icons/moon';
 	import Palette from '@lucide/svelte/icons/palette';
@@ -43,6 +45,19 @@
 	let saved = $state(false);
 	let errorMessage = $state<string | null>(null);
 	let customThemes = $state<CustomTheme[]>(untrack(() => [...data.settings.customThemes]));
+
+	async function openReleases() {
+		if (!isTauri()) {
+			window.open(data.upgrade.releasesUrl, '_blank', 'noopener,noreferrer');
+			return;
+		}
+
+		try {
+			await openUrl(data.upgrade.releasesUrl);
+		} catch {
+			showToast('Could not open the Calendar releases page');
+		}
+	}
 	let customThemeName = $state('');
 	let savingTheme = $state(false);
 
@@ -536,16 +551,13 @@
 				<p class="text-xs text-zinc-500">Calendar version {data.upgrade.currentVersion}</p>
 			</div>
 		</div>
-		<!-- eslint-disable svelte/no-navigation-without-resolve -- external project release page -->
-		<a
-			href={data.upgrade.releasesUrl}
-			target="_blank"
-			rel="noreferrer"
+		<button
+			type="button"
+			onclick={openReleases}
 			class="flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
 		>
 			Find updates <ExternalLink size={12} />
-		</a>
-		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		</button>
 	</div>
 	<p class="text-xs leading-relaxed text-zinc-500">
 		Installing a newer Calendar version keeps the database in the app-data folder. On the first
